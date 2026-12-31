@@ -23,13 +23,14 @@ const capabilities = platform === 'ios'
       'appium:safariAllowPopups': true,
       'appium:safariInitialUrl': siteUrl,
       'appium:autoAcceptAlerts': true,
-      'appium:isHeadless': true,
       'appium:simulatorStartupTimeout': 180000,
       'appium:newCommandTimeout': 180,
     pageLoadStrategy: 'eager',
       'appium:wdaLaunchTimeout': 180000,
       'appium:wdaConnectionTimeout': 180000,
-      'appium:usePrebuiltWDA': true,
+      'appium:useNewWDA': true,
+      'appium:wdaStartupRetries': 4,
+      'appium:wdaStartupRetryInterval': 20000,
     }
   : {
       platformName: 'Android',
