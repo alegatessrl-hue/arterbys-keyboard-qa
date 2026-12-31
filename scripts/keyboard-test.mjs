@@ -18,7 +18,6 @@ const capabilities = platform === 'ios'
       'appium:automationName': 'XCUITest',
       'appium:deviceName': iosDeviceName,
       'appium:enforceFreshSimulatorCreation': true,
-      'appium:shutdownOtherSimulators': true,
       ...(process.env.IOS_PLATFORM_VERSION ? { 'appium:platformVersion': process.env.IOS_PLATFORM_VERSION } : {}),
       'appium:nativeWebTap': true,
       'appium:safariAllowPopups': true,
