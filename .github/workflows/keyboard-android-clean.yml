@@ -1,0 +1,89 @@
+name: Tastiera Android pulita
+
+on:
+  workflow_dispatch:
+    inputs:
+      site_url:
+        description: URL da provare
+        required: true
+        default: https://www.arterbys.com/?wizard=mappa-stellare
+      platform:
+        description: Piattaforma
+        required: true
+        type: choice
+        default: both
+        options:
+          - both
+          - android
+          - ios
+  push:
+    paths:
+      - '.github/workflows/keyboard-android-clean.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keyboard-android-clean-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Android Emulator + Chrome + tastiera
+    if: github.event_name == 'push' || inputs.platform == 'both' || inputs.platform == 'android'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      PLATFORM: android
+      SITE_URL: ${{ inputs.site_url || 'https://www.arterbys.com/?wizard=mappa-stellare' }}
+      OUTPUT_DIR: evidence/keyboard-android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Installa test e Appium
+        run: |
+          npm ci
+          npm install --global appium@4.2.0
+          appium driver install uiautomator2
+      - name: Abilita KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Avvia Appium
+        run: |
+          nohup appium --address 127.0.0.1 --port 4723 --log appium-android.log > appium-android-stdout.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:4723/status && break
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:4723/status
+      - name: Android Emulator e prova tastiera
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis_playstore
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot-save
+          script: |
+            adb shell ime list -a > evidence-ime-list.txt || true
+            adb shell dumpsys input_method > evidence-input-method-before.txt || true
+            npm run test:keyboard
+      - name: Carica prove Android
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tastiera-android
+          if-no-files-found: warn
+          path: |
+            evidence/keyboard-android
+            appium-android.log
+            appium-android-stdout.log
+            evidence-ime-list.txt
+            evidence-input-method-before.txt
+
