@@ -1,0 +1,168 @@
+name: Tastiera Android e iPhone gratis
+
+on:
+  workflow_dispatch:
+    inputs:
+      site_url:
+        description: URL da provare
+        required: true
+        default: https://www.arterbys.com/?wizard=mappa-stellare
+      platform:
+        description: Piattaforma
+        required: true
+        type: choice
+        default: both
+        options:
+          - both
+          - android
+          - ios
+  push:
+    paths:
+      - '.github/workflows/keyboard-final.yml'
+      - 'scripts/keyboard-test.mjs'
+      - 'package.json'
+      - 'package-lock.json'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keyboard-final-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Android Emulator + Chrome + tastiera
+    if: github.event_name == 'push' || inputs.platform == 'both' || inputs.platform == 'android'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      PLATFORM: android
+      SITE_URL: ${{ inputs.site_url || 'https://www.arterbys.com/?wizard=mappa-stellare' }}
+      OUTPUT_DIR: evidence/keyboard-android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Installa test e Appium
+        run: |
+          npm ci
+          npm install --global appium@4.2.0
+          appium driver install uiautomator2
+      - name: Abilita KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Avvia Appium
+        run: |
+          nohup appium --address 127.0.0.1 --port 4723 --allow-insecure=uiautomator2:chromedriver_autodownload --log appium-android.log > appium-android-stdout.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:4723/status && break
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:4723/status
+      - name: Android Emulator e prova tastiera
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis_playstore
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot-save
+          script: |
+            adb shell ime list -a > evidence-ime-list.txt || true
+            adb shell dumpsys input_method > evidence-input-method-before.txt || true
+            npm run test:keyboard
+      - name: Carica prove Android
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tastiera-android
+          if-no-files-found: warn
+          path: |
+            evidence/keyboard-android
+            appium-android.log
+            appium-android-stdout.log
+            evidence-ime-list.txt
+            evidence-input-method-before.txt
+
+  ios:
+    name: iPhone Simulator + Safari + tastiera
+    if: github.event_name == 'push' || inputs.platform == 'both' || inputs.platform == 'ios'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, macos-15, macos-latest]
+    timeout-minutes: 40
+    env:
+      PLATFORM: ios
+      SITE_URL: ${{ inputs.site_url || 'https://www.arterbys.com/?wizard=mappa-stellare' }}
+      OUTPUT_DIR: evidence/keyboard-ios
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Registra ambiente Apple
+        run: |
+          sw_vers
+          xcodebuild -version
+          xcrun simctl list runtimes
+          xcrun simctl list devices available
+      - name: Scegli e avvia iPhone Simulator
+        shell: bash
+        run: |
+          python3 <<'PY' > simulator.env
+          import json, subprocess
+          data = json.loads(subprocess.check_output(['xcrun', 'simctl', 'list', 'devices', 'available', '-j']))
+          candidates = []
+          for runtime, devices in data['devices'].items():
+              if 'iOS' not in runtime:
+                  continue
+              for device in devices:
+                  if device.get('isAvailable') and device['name'].startswith('iPhone'):
+                      candidates.append((runtime, device))
+          if not candidates:
+              raise SystemExit('Nessun iPhone Simulator disponibile')
+          runtime, device = sorted(candidates, key=lambda item: item[0])[-1]
+          print(f"IOS_UDID={device['udid']}")
+          print(f'IOS_DEVICE_NAME="{device["name"]}"')
+          print(f'IOS_RUNTIME="{runtime}"')
+          PY
+          cat simulator.env >> "$GITHUB_ENV"
+          source simulator.env
+          echo "Simulatore: $IOS_DEVICE_NAME $IOS_RUNTIME $IOS_UDID"
+          xcrun simctl boot "$IOS_UDID" || true
+          xcrun simctl bootstatus "$IOS_UDID" -b
+      - name: Installa test e Appium
+        run: |
+          npm ci
+          npm install --global appium@4.2.0
+          appium driver install xcuitest
+      - name: Avvia Appium
+        run: |
+          nohup appium --address 127.0.0.1 --port 4723 --log appium-ios.log > appium-ios-stdout.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:4723/status && break
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:4723/status
+      - name: Prova tastiera iPhone
+        run: npm run test:keyboard
+      - name: Carica prove iPhone
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tastiera-iphone
+          if-no-files-found: warn
+          path: |
+            evidence/keyboard-ios
+            appium-ios.log
+            appium-ios-stdout.log
+            simulator.env
