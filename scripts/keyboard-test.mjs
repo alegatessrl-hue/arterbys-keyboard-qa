@@ -101,16 +101,19 @@ try {
     capabilities,
   });
 
-  await driver.setTimeout({ pageLoad: 120000, script: 60000 });
-  let navigated = false;
-  for (let attempt = 1; attempt <= 3 && !navigated; attempt++) {
-    try { await driver.url(siteUrl); navigated = true; }
-    catch (error) {
-      console.log(`::warning title=Navigazione ${platform} tentativo ${attempt}::${String(error.message).slice(0,500)}`);
-      await sleep(5000);
-    }
+  await driver.setTimeout({ pageLoad: 30000, script: 60000 });
+  try {
+    const probe = await fetch(siteUrl, { signal: AbortSignal.timeout(20000) });
+    console.log(`::notice title=Probe rete ${platform}::HTTP ${probe.status} ${probe.url}`);
+  } catch (e) { console.log(`::warning title=Probe rete ${platform}::${String(e.message).slice(0,500)}`); }
+  await driver.url('about:blank');
+  await driver.execute((url) => { location.href = url; }, siteUrl);
+  let loaded = false;
+  for (let i = 0; i < 45 && !loaded; i++) {
+    await sleep(2000);
+    try { loaded = await driver.execute(() => document.readyState !== 'loading' && document.body && document.body.innerText.length > 20); } catch {}
   }
-  if (!navigated) throw new Error(`Navigazione fallita dopo 3 tentativi: ${siteUrl}`);
+  if (!loaded) throw new Error(`Pagina non caricata entro 90s: ${siteUrl}`);
   await driver.waitUntil(
     async () => driver.execute(() => document.readyState === 'complete'),
     { timeout: 60000, timeoutMsg: 'Pagina non caricata entro 60 secondi' },
