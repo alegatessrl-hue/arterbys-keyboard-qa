@@ -161,7 +161,7 @@ try {
     await sleep(300);
 
     if (platform === 'android') {
-      await driver.execute('mobile: type', { text: field.text });
+      for (const ch of field.text) { await driver.keys(ch); await sleep(60); }
     } else {
       await element.addValue(field.text);
     }
