@@ -21,7 +21,6 @@ const capabilities = platform === 'ios'
       ...(process.env.IOS_PLATFORM_VERSION ? { 'appium:platformVersion': process.env.IOS_PLATFORM_VERSION } : {}),
       'appium:nativeWebTap': true,
       'appium:safariAllowPopups': true,
-      'appium:safariInitialUrl': siteUrl,
       'appium:autoAcceptAlerts': true,
       'appium:simulatorStartupTimeout': 180000,
       'appium:newCommandTimeout': 180,
@@ -103,13 +102,22 @@ async function keyboardShown() {
 }
 
 try {
-  driver = await remote({
-    hostname: '127.0.0.1',
-    port: 4723,
-    path: '/',
-    logLevel: 'info',
-    capabilities,
-  });
+  for (let attempt = 1; ; attempt++) {
+    try {
+      driver = await remote({
+        hostname: '127.0.0.1',
+        port: 4723,
+        path: '/',
+        logLevel: 'info',
+        capabilities,
+      });
+      break;
+    } catch (error) {
+      if (attempt >= 6) throw error;
+      console.log(`Sessione tentativo ${attempt} fallito, riprovo tra 20s`);
+      await sleep(20000);
+    }
+  }
 
   await driver.setTimeout({ pageLoad: 30000, script: 60000 });
   try {
