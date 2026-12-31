@@ -31,6 +31,13 @@ const capabilities = platform === 'ios'
       'appium:useNewWDA': true,
       'appium:wdaStartupRetries': 4,
       'appium:wdaStartupRetryInterval': 20000,
+      'appium:usePrebuiltWDA': false,
+      'appium:noReset': false,
+      'appium:fullReset': false,
+      'appium:safariIgnoreFraudWarning': true,
+      'appium:preventWDAAttachments': true,
+      'appium:showXcodeLog': true,
+      'appium:wdaLocalPort': 8100,
     }
   : {
       platformName: 'Android',
