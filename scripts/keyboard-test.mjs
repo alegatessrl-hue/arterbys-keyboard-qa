@@ -7,13 +7,17 @@ const siteUrl = process.env.SITE_URL ?? 'https://www.arterbys.com/?wizard=mappa-
 const outDir = path.resolve(process.env.OUTPUT_DIR ?? `evidence/keyboard-${platform}`);
 fs.mkdirSync(outDir, { recursive: true });
 
+const cleanEnv = (value) => value?.trim().replace(/^"(.*)"$/, '$1');
+const iosDeviceName = cleanEnv(process.env.IOS_DEVICE_NAME) ?? 'iPhone 16';
+const iosUdid = cleanEnv(process.env.IOS_UDID);
+
 const capabilities = platform === 'ios'
   ? {
       platformName: 'iOS',
       browserName: 'Safari',
       'appium:automationName': 'XCUITest',
-      'appium:deviceName': process.env.IOS_DEVICE_NAME ?? 'iPhone 16',
-      ...(process.env.IOS_UDID ? { 'appium:udid': process.env.IOS_UDID } : {}),
+      'appium:deviceName': iosDeviceName,
+      ...(iosUdid ? { 'appium:udid': iosUdid } : {}),
       ...(process.env.IOS_PLATFORM_VERSION ? { 'appium:platformVersion': process.env.IOS_PLATFORM_VERSION } : {}),
       'appium:nativeWebTap': true,
       'appium:safariAllowPopups': true,
