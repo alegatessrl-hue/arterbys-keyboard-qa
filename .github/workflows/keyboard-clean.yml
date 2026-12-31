@@ -1,0 +1,95 @@
+name: Tastiera iPhone pulita
+permissions:
+  contents: read
+concurrency:
+  group: keyboard-clean-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ios:
+    name: iPhone Simulator + Safari + tastiera
+    if: github.event_name == 'push' || inputs.platform == 'both' || inputs.platform
+      == 'ios'
+    runs-on: macos-26-intel
+    timeout-minutes: 40
+    env:
+      PLATFORM: ios
+      SITE_URL: ${{ inputs.site_url || 'https://www.arterbys.com/?wizard=mappa-stellare'
+        }}
+      OUTPUT_DIR: evidence/keyboard-ios
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 24
+        cache: npm
+    - name: Registra ambiente Apple
+      run: 'sw_vers
+
+        xcodebuild -version
+
+        xcrun simctl list runtimes
+
+        xcrun simctl list devices available
+
+        '
+    - name: Scegli e avvia iPhone Simulator
+      shell: bash
+      run: "python3 <<'PY' > simulator.env\nimport json, subprocess\ndata = json.loads(subprocess.check_output(['xcrun',\
+        \ 'simctl', 'list', 'devices', 'available', '-j']))\ncandidates = []\nfor\
+        \ runtime, devices in data['devices'].items():\n    if 'iOS' not in runtime:\n\
+        \        continue\n    for device in devices:\n        if device.get('isAvailable')\
+        \ and device['name'].startswith('iPhone'):\n            candidates.append((runtime,\
+        \ device))\nif not candidates:\n    raise SystemExit('Nessun iPhone Simulator\
+        \ disponibile')\nruntime, device = sorted(candidates, key=lambda item: item[0])[-1]\nprint(f\"IOS_UDID={device['udid']}\"\
+        )\nprint(f\"IOS_DEVICE_NAME={device['name']}\")\nprint(f\"IOS_RUNTIME={runtime}\"\
+        )\nPY\ncat simulator.env >> \"$GITHUB_ENV\"\nsource simulator.env\necho \"\
+        Simulatore: $IOS_DEVICE_NAME $IOS_RUNTIME $IOS_UDID\"\nxcrun simctl boot \"\
+        $IOS_UDID\" || true\nxcrun simctl bootstatus \"$IOS_UDID\" -b\n"
+    - name: Installa test e Appium
+      run: 'npm ci
+
+        npm install --global appium@4.2.0
+
+        appium driver install xcuitest
+
+        '
+    - name: Avvia Appium
+      run: "nohup appium --address 127.0.0.1 --port 4723 --log appium-ios.log > appium-ios-stdout.log\
+        \ 2>&1 &\nfor i in $(seq 1 60); do\n  curl -fsS http://127.0.0.1:4723/status\
+        \ && break\n  sleep 2\ndone\ncurl -fsS http://127.0.0.1:4723/status\n"
+    - name: Prova tastiera iPhone
+      run: npm run test:keyboard
+    - name: Carica prove iPhone
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: tastiera-iphone
+        if-no-files-found: warn
+        path: 'evidence/keyboard-ios
+
+          appium-ios.log
+
+          appium-ios-stdout.log
+
+          simulator.env
+
+          '
+'on':
+  workflow_dispatch:
+    inputs:
+      site_url:
+        description: URL da provare
+        required: true
+        default: https://www.arterbys.com/?wizard=mappa-stellare
+      platform:
+        description: Piattaforma
+        required: true
+        type: choice
+        default: both
+        options:
+        - both
+        - android
+        - ios
+  push:
+    paths:
+    - .github/workflows/keyboard-clean.yml
