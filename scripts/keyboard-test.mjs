@@ -18,6 +18,7 @@ const capabilities = platform === 'ios'
       'appium:nativeWebTap': true,
       'appium:safariAllowPopups': true,
       'appium:newCommandTimeout': 180,
+    pageLoadStrategy: 'eager',
       'appium:wdaLaunchTimeout': 180000,
       'appium:wdaConnectionTimeout': 180000,
     }
@@ -32,6 +33,7 @@ const capabilities = platform === 'ios'
       'appium:unicodeKeyboard': false,
       'appium:resetKeyboard': false,
       'appium:newCommandTimeout': 180,
+    pageLoadStrategy: 'eager',
       'appium:uiautomator2ServerLaunchTimeout': 120000,
       'appium:adbExecTimeout': 120000,
       'appium:autoGrantPermissions': true,
@@ -99,7 +101,16 @@ try {
     capabilities,
   });
 
-  await driver.url(siteUrl);
+  await driver.setTimeout({ pageLoad: 120000, script: 60000 });
+  let navigated = false;
+  for (let attempt = 1; attempt <= 3 && !navigated; attempt++) {
+    try { await driver.url(siteUrl); navigated = true; }
+    catch (error) {
+      console.log(`::warning title=Navigazione ${platform} tentativo ${attempt}::${String(error.message).slice(0,500)}`);
+      await sleep(5000);
+    }
+  }
+  if (!navigated) throw new Error(`Navigazione fallita dopo 3 tentativi: ${siteUrl}`);
   await driver.waitUntil(
     async () => driver.execute(() => document.readyState === 'complete'),
     { timeout: 60000, timeoutMsg: 'Pagina non caricata entro 60 secondi' },
