@@ -117,6 +117,9 @@ try {
         port: 4723,
         path: '/',
         logLevel: 'info',
+        connectionRetryCount: 3,
+        connectionRetryTimeout: 300000,
+        waitforTimeout: 30000,
         capabilities,
       });
       break;
