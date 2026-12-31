@@ -110,10 +110,29 @@ try {
   await personalize.waitForDisplayed({ timeout: 30000 });
   await personalize.click();
   await sleep(1200);
+  const uiState = await driver.execute(() => ({
+    url: location.href,
+    root: document.querySelector('.ab-wiz-root')?.className ?? null,
+    buttons: [...document.querySelectorAll('button')].filter(b => b.getBoundingClientRect().width > 0).map(b => b.textContent.trim()).slice(0, 30),
+    fields: [...document.querySelectorAll('input,textarea')].map(el => ({ id: el.id, display: getComputedStyle(el).display, visibility: getComputedStyle(el).visibility, rect: el.getBoundingClientRect().toJSON() })),
+  }));
+  console.log(`::notice title=Stato editor ${platform}::${JSON.stringify(uiState).replaceAll('%','%25').slice(0,3000)}`);
+  await driver.execute(() => {
+    const pill = [...document.querySelectorAll('.ab-wiz-root button')].find(b => b.textContent.includes('Luogo'));
+    pill?.click();
+  });
+  await sleep(800);
   await driver.saveScreenshot(path.join(outDir, '01-editor.png'));
 
   for (const field of fields) {
+    await driver.execute((label) => {
+      const pill = [...document.querySelectorAll('.ab-wiz-root button')].find(b => b.textContent.includes(label));
+      pill?.click();
+    }, field.label);
+    await sleep(500);
     const element = await driver.$(`#${field.id}`);
+    await element.waitForExist({ timeout: 30000 });
+    await driver.execute((id) => document.getElementById(id)?.scrollIntoView({ block: 'center' }), field.id);
     await element.waitForDisplayed({ timeout: 30000 });
     await element.click();
     await sleep(1200);
