@@ -21,10 +21,15 @@ const capabilities = platform === 'ios'
       ...(process.env.IOS_PLATFORM_VERSION ? { 'appium:platformVersion': process.env.IOS_PLATFORM_VERSION } : {}),
       'appium:nativeWebTap': true,
       'appium:safariAllowPopups': true,
+      'appium:safariInitialUrl': siteUrl,
+      'appium:autoAcceptAlerts': true,
+      'appium:isHeadless': true,
+      'appium:simulatorStartupTimeout': 180000,
       'appium:newCommandTimeout': 180,
     pageLoadStrategy: 'eager',
       'appium:wdaLaunchTimeout': 180000,
       'appium:wdaConnectionTimeout': 180000,
+      'appium:usePrebuiltWDA': true,
     }
   : {
       platformName: 'Android',
