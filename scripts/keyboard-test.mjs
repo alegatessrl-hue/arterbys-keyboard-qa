@@ -34,6 +34,8 @@ const capabilities = platform === 'ios'
       'appium:newCommandTimeout': 180,
       'appium:uiautomator2ServerLaunchTimeout': 120000,
       'appium:adbExecTimeout': 120000,
+      'appium:autoGrantPermissions': true,
+      'goog:chromeOptions': { args: ['--no-first-run', '--disable-fre', '--disable-default-apps'] },
     };
 
 const fields = [
@@ -151,9 +153,11 @@ try {
     await driver.saveScreenshot(path.join(outDir, `02-${field.id}-tastiera.png`));
     results.push({ field: field.label, id: field.id, passed, checks, state });
     console.log(`${passed ? 'PASS' : 'FAIL'} ${field.label}`, JSON.stringify(checks));
+    if (!passed) console.log(`::error title=Tastiera ${platform} ${field.label}::${JSON.stringify(checks)} stato=${JSON.stringify(state)}`);
   }
 } catch (error) {
   results.push({ fatalError: String(error?.stack ?? error) });
+  console.log(`::error title=Tastiera ${platform} errore::${String(error?.message ?? error).replaceAll('%','%25').replaceAll('\n','%0A').slice(0,1500)}`);
   if (driver) {
     try { await driver.saveScreenshot(path.join(outDir, '99-errore.png')); } catch {}
   }
